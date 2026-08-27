@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tail Slate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EBEE;--panel:#FFFFFF;--panel-2:#F2F4F7;--panel-3:#E3E6EA;
+  --ink:#151A20;--ink-2:#5A6472;--ink-3:#8992A0;
+  --line:#CDD2D9;--rule:#A6AEB9;
+  --accent:#0F6F7D;--accent-ink:#FFFFFF;--accent-wash:#D6E8EA;
+  --rec:#BE3B2E;--rec-wash:#F5DBD7;
+  --shadow:rgba(21,26,32,0.13);--scrim:rgba(16,20,25,0.52);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1216;--panel:#171B21;--panel-2:#1E232A;--panel-3:#252B34;
+    --ink:#E6EAF0;--ink-2:#8A94A2;--ink-3:#697280;
+    --line:#2A313A;--rule:#3D4753;
+    --accent:#4FC7D6;--accent-ink:#0B1417;--accent-wash:#123037;
+    --rec:#F0655A;--rec-wash:#3A1E1B;
+    --shadow:rgba(0,0,0,0.5);--scrim:rgba(0,0,0,0.62);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1216;--panel:#171B21;--panel-2:#1E232A;--panel-3:#252B34;
+  --ink:#E6EAF0;--ink-2:#8A94A2;--ink-3:#697280;
+  --line:#2A313A;--rule:#3D4753;
+  --accent:#4FC7D6;--accent-ink:#0B1417;--accent-wash:#123037;
+  --rec:#F0655A;--rec-wash:#3A1E1B;
+  --shadow:rgba(0,0,0,0.5);--scrim:rgba(0,0,0,0.62);
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans JP","Hiragino Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-size:15px;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+#app{min-height:100vh;display:flex;flex-direction:column;}
+
+/* ---------- status strip ---------- */
+.strip{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--rule);
+  padding-top:env(safe-area-inset-top);}
+.strip-main{display:flex;align-items:center;gap:10px;
+  padding:10px calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left));}
+.wordmark{font-family:"IBM Plex Sans Condensed","IBM Plex Sans JP",sans-serif;font-weight:700;font-size:1.02rem;letter-spacing:0.13em;text-transform:uppercase;margin:0;white-space:nowrap;}
+.viewtabs{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-left:auto;}
+.vtab{appearance:none;border:0;background:var(--panel-2);color:var(--ink-2);font-family:"IBM Plex Mono",monospace;font-size:0.63rem;font-weight:600;letter-spacing:0.1em;padding:6px 10px;cursor:pointer;}
+.vtab + .vtab{border-left:1px solid var(--line);}
+.vtab.on{background:var(--accent);color:var(--accent-ink);}
+
+.readout{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);background:var(--panel-2);}
+.ro{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border-right:1px solid var(--line);}
+.ro-k{font-family:"IBM Plex Mono",monospace;font-size:0.6rem;font-weight:600;letter-spacing:0.11em;color:var(--ink-3);}
+.ro-v{font-family:"IBM Plex Mono",monospace;font-size:0.76rem;font-weight:600;font-variant-numeric:tabular-nums;}
+.ro.grow{flex:1;min-width:170px;border-right:0;}
+.segbar{display:inline-flex;gap:2px;align-items:center;}
+.segbar i{width:5px;height:9px;background:var(--panel-3);border-radius:1px;display:block;}
+.segbar i.on{background:var(--accent);}
+.segbar i.hot{background:var(--rec);}
+.tinybtn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-family:"IBM Plex Mono",monospace;font-size:0.62rem;font-weight:600;letter-spacing:0.09em;padding:5px 9px;border-radius:3px;cursor:pointer;white-space:nowrap;}
+.tinybtn:hover{border-color:var(--accent);color:var(--accent);}
+.tinybtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+
+.searchwrap{padding:8px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+  border-top:1px solid var(--line);background:var(--panel);}
+.searchwrap input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:var(--panel-2);color:var(--ink);font-size:0.86rem;font-family:inherit;}
+.searchwrap input::placeholder{color:var(--ink-3);}
+.notice{padding:8px 14px;font-size:0.78rem;border-top:1px solid var(--line);background:var(--accent-wash);color:var(--ink);}
+.notice.err{background:var(--rec-wash);color:var(--rec);font-weight:600;}
+
+/* ---------- scene blocks ---------- */
+main{flex:1;padding:12px calc(12px + env(safe-area-inset-right)) 108px calc(12px + env(safe-area-inset-left));}
+.blocks{display:flex;flex-direction:column;gap:14px;}
+.sblock{border:1px solid var(--rule);border-radius:4px;background:var(--panel);overflow:hidden;}
+.sblock-head{display:flex;align-items:center;gap:8px;padding:7px 10px 7px 12px;background:var(--panel-3);border-bottom:1px solid var(--rule);}
+.sb-k{font-family:"IBM Plex Mono",monospace;font-size:0.58rem;font-weight:600;letter-spacing:0.13em;color:var(--ink-3);}
+.sb-v{font-family:"IBM Plex Sans Condensed","IBM Plex Sans JP",sans-serif;font-weight:700;font-size:1.05rem;letter-spacing:0.02em;}
+.sb-meta{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:0.62rem;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+
+.row{display:grid;gap:2px 10px;padding:9px 12px 10px;border-bottom:1px solid var(--line);cursor:pointer;
+  grid-template-columns:34px 1fr 46px;
+  grid-template-areas:"idx slate img" "idx body img" "idx data data" "idx note note";}
+.row:last-child{border-bottom:0;}
+.row:nth-of-type(even){background:var(--panel-2);}
+.row:hover{background:var(--accent-wash);}
+.row.sel{background:var(--accent-wash);box-shadow:inset 3px 0 0 var(--accent);}
+.c-idx{grid-area:idx;font-family:"IBM Plex Mono",monospace;font-size:0.66rem;font-weight:600;color:var(--ink-3);padding-top:2px;font-variant-numeric:tabular-nums;}
+.c-slate{grid-area:slate;display:flex;align-items:baseline;gap:3px;font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:0.94rem;font-variant-numeric:tabular-nums;}
+.c-slate .sep{color:var(--ink-3);font-weight:400;}
+.c-slate .ct{color:var(--accent);}
+.c-img{grid-area:img;position:relative;width:46px;height:34px;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:var(--panel-3);align-self:start;display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-family:"IBM Plex Mono",monospace;font-size:0.58rem;}
+.c-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.mbadge{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(10,13,17,0.76);color:#F2F5F8;font-family:"IBM Plex Mono",monospace;font-size:0.5rem;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums;}
+.c-body{grid-area:body;min-width:0;}
+.c-cam{font-size:0.79rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.c-lens{font-size:0.75rem;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.c-data{grid-area:data;display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;}
+.d{display:inline-flex;align-items:baseline;gap:3px;border:1px solid var(--line);border-radius:2px;padding:1px 5px;background:var(--panel);}
+.d i{font-family:"IBM Plex Mono",monospace;font-style:normal;font-size:0.55rem;font-weight:600;letter-spacing:0.07em;color:var(--ink-3);}
+.d b{font-family:"IBM Plex Mono",monospace;font-size:0.7rem;font-weight:600;font-variant-numeric:tabular-nums;}
+.c-note{grid-area:note;font-size:0.74rem;color:var(--ink-2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.c-note:empty{display:none;}
+.tick{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:2px;border:1.5px solid #F2F5F8;background:rgba(10,13,17,0.45);}
+.tick.on{background:var(--accent);border-color:var(--accent);}
+
+@media (min-width:760px){
+  .row{grid-template-columns:38px 90px 54px minmax(150px,1fr) auto;
+    grid-template-areas:"idx slate img body data" "idx slate img note note";
+    align-items:start;padding:10px 16px;}
+  .c-img{width:54px;height:38px;}
+  .c-data{margin-top:0;justify-content:flex-end;}
+  main{padding:16px calc(16px + env(safe-area-inset-right)) 108px calc(16px + env(safe-area-inset-left));}
+}
+
+/* ---------- contact sheet ---------- */
+.contact{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:1px;background:var(--rule);}
+.frame{position:relative;background:var(--panel-2);aspect-ratio:4/3;cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-family:"IBM Plex Mono",monospace;font-size:0.6rem;}
+.frame img{width:100%;height:100%;object-fit:cover;display:block;}
+.frame.sel{box-shadow:inset 0 0 0 3px var(--accent);}
+.frame-tag{position:absolute;left:0;bottom:0;right:0;display:flex;align-items:baseline;gap:5px;padding:4px 6px;background:linear-gradient(transparent,rgba(10,13,17,0.82));color:#F2F5F8;font-family:"IBM Plex Mono",monospace;font-size:0.68rem;font-weight:600;font-variant-numeric:tabular-nums;}
+.frame-tag .fidx{font-size:0.55rem;opacity:0.72;}
+.frame-tag .fvid{margin-left:auto;font-size:0.58rem;}
+
+.morewrap{display:flex;justify-content:center;padding:6px 0 2px;}
+.empty{padding:64px 24px;text-align:center;color:var(--ink-2);font-size:0.88rem;line-height:1.9;}
+.empty .ecode{font-family:"IBM Plex Mono",monospace;font-size:0.66rem;letter-spacing:0.14em;color:var(--ink-3);display:block;margin-bottom:10px;}
+
+/* ---------- command bar ---------- */
+.cmdbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:6px;align-items:center;
+  padding:9px calc(12px + env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 10px var(--shadow);}
+.cmd{flex:1;min-width:0;appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:3px;padding:12px 6px;font-family:"IBM Plex Sans JP",sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}
+.cmd-rec{flex:1.5;background:var(--rec);border-color:var(--rec);color:#fff;}
+.cmd-accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.cmd[disabled]{opacity:0.45;cursor:default;}
+.recdot{width:9px;height:9px;border-radius:50%;background:#fff;flex:none;}
+.selcount{font-family:"IBM Plex Mono",monospace;font-size:0.72rem;font-weight:600;color:var(--ink-2);white-space:nowrap;padding-left:4px;font-variant-numeric:tabular-nums;}
+
+@keyframes toastIn{from{transform:translate(-50%,10px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:3px;font-size:0.8rem;z-index:50;box-shadow:0 3px 12px var(--shadow);animation:toastIn .16s ease-out;white-space:nowrap;font-weight:600;}
+
+/* ---------- sheet ---------- */
+@keyframes scrimIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:scrimIn .14s ease-out;}
+@media (min-width:640px){.scrim{align-items:center;}}
+.sheet{background:var(--panel);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border:1px solid var(--rule);border-radius:4px 4px 0 0;animation:sheetIn .2s cubic-bezier(.22,.8,.28,1);}
+@media (min-width:640px){.sheet{border-radius:4px;}}
+.sheet-head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--rule);z-index:2;}
+.sheet-head h2{margin:0;font-family:"IBM Plex Sans Condensed","IBM Plex Sans JP",sans-serif;font-size:0.9rem;font-weight:700;letter-spacing:0.11em;text-transform:uppercase;}
+.sheet-head .sub{font-family:"IBM Plex Mono",monospace;font-size:0.66rem;color:var(--ink-3);margin-left:auto;}
+.sheet-body{padding:14px 16px 18px;}
+.field{margin-bottom:15px;}
+.field > label{display:flex;align-items:baseline;gap:7px;margin-bottom:5px;}
+.fk{font-family:"IBM Plex Mono",monospace;font-size:0.58rem;font-weight:600;letter-spacing:0.11em;color:var(--ink-3);}
+.fl{font-size:0.76rem;color:var(--ink-2);font-weight:600;}
+.field input[type=text],.field textarea,.field select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:3px;background:var(--panel-2);color:var(--ink);font-size:0.9rem;font-family:"IBM Plex Mono",monospace;}
+.field textarea{font-family:"IBM Plex Sans JP",sans-serif;resize:vertical;min-height:56px;}
+.field select{font-family:"IBM Plex Sans JP",sans-serif;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.chiprow{display:flex;flex-wrap:wrap;gap:4px;}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);padding:5px 10px;border-radius:2px;font-size:0.76rem;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-weight:500;font-variant-numeric:tabular-nums;}
+.chip:hover{border-color:var(--accent);}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;}
+.subinput{margin-top:7px;}
+.shot-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--rule);border-radius:3px;padding:18px 10px;color:var(--ink-2);font-size:0.78rem;cursor:pointer;background:var(--panel-2);}
+.shot-drop:hover{border-color:var(--accent);color:var(--accent);}
+.shot-drop .dcode{font-family:"IBM Plex Mono",monospace;font-size:0.6rem;letter-spacing:0.12em;color:var(--ink-3);}
+.media-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.shot-prev{position:relative;border:1px solid var(--line);border-radius:3px 3px 0 0;overflow:hidden;background:#0B0E12;}
+.shot-prev img{width:100%;display:block;max-height:280px;object-fit:contain;}
+.shot-prev video{width:100%;display:block;max-height:320px;background:#0B0E12;}
+.shot-rm{position:absolute;top:7px;right:7px;background:rgba(10,13,17,0.74);color:#fff;border:0;border-radius:2px;padding:4px 8px;font-family:"IBM Plex Mono",monospace;font-size:0.62rem;font-weight:600;cursor:pointer;}
+.mediainfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 9px;border:1px solid var(--line);border-top:0;border-radius:0 0 3px 3px;background:var(--panel-2);font-family:"IBM Plex Mono",monospace;font-size:0.62rem;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+.mediainfo b{color:var(--ink);font-weight:600;}
+.vloading{display:flex;align-items:center;justify-content:center;padding:34px;border:1px dashed var(--rule);border-radius:3px;background:var(--panel-2);color:var(--ink-3);font-family:"IBM Plex Mono",monospace;font-size:0.66rem;letter-spacing:0.1em;}
+.sheet-actions{display:flex;gap:8px;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--rule);position:sticky;bottom:0;background:var(--panel);}
+.sheet-actions .btn{flex:1;}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:3px;padding:11px 14px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:"IBM Plex Sans JP",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.btn:hover{border-color:var(--accent);}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.btn-danger{background:var(--rec-wash);border-color:var(--rec-wash);color:var(--rec);flex:0 0 auto;}
+.btn[disabled]{opacity:0.5;cursor:default;}
+.lensrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);}
+.lensrow:last-of-type{border-bottom:0;}
+.lens-nm{font-size:0.85rem;font-weight:600;}
+.lens-mt{font-family:"IBM Plex Mono",monospace;font-size:0.7rem;color:var(--ink-2);font-variant-numeric:tabular-nums;margin-top:1px;}
+.lens-acts{display:flex;gap:2px;flex:none;}
+.txtbtn{background:none;border:0;color:var(--ink-2);cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:0.65rem;font-weight:600;letter-spacing:0.06em;padding:5px 7px;border-radius:2px;}
+.txtbtn:hover{color:var(--accent);background:var(--accent-wash);}
+.srow{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);}
+.srow:last-of-type{border-bottom:0;}
+.sk{font-size:0.78rem;color:var(--ink-2);}
+.sv{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:0.76rem;font-weight:600;font-variant-numeric:tabular-nums;}
+.sv.warn{color:var(--rec);}
+.hint{font-size:0.7rem;color:var(--ink-3);margin-top:5px;line-height:1.6;}
+.prog{height:4px;background:var(--panel-3);border-radius:2px;overflow:hidden;margin-top:8px;}
+.prog i{display:block;height:100%;background:var(--accent);}
+
+@media (prefers-reduced-motion: reduce){
+  .toast,.scrim,.sheet{animation:none;}
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tail Slate">
+<meta name="application-name" content="Tail Slate">
+<meta name="theme-color" content="#171B21">
+</head>
+<body>
+<div id="app"><p style="padding:2rem;font-family:monospace;color:#8992A0">LOADING…</p></div>
+<script>
+(function () {
+  'use strict';
+
+  var LS_KEY = 'takelog_v1';
+  var FPS_PRESETS = ['23.98', '24', '25', '29.97', '30', '48', '50', '60'];
+  var TSTOP_PRESETS = ['1.3', '1.4', '1.8', '2', '2.8', '4', '5.6', '8', '11', '16'];
+  var ND_PRESETS = ['Clear', '0.3', '0.6', '0.9', '1.2', '1.5', '1.8', '2.1'];
+  var CAMERA_PRESETS = [
+    'ARRI ALEXA 35', 'ARRI ALEXA Mini LF', 'ARRI ALEXA Mini', 'ARRI ALEXA LF', 'ARRI AMIRA',
+    'RED V-RAPTOR XL', 'RED V-RAPTOR', 'RED KOMODO-X', 'RED KOMODO',
+    'Sony VENICE 2', 'Sony VENICE', 'Sony FX9', 'Sony FX6', 'Sony FX3',
+    'Canon EOS C500 Mark II', 'Canon EOS C300 Mark III',
+    'Blackmagic URSA Mini Pro 12K', 'Blackmagic PYXIS 6K'
+  ];
+  var DEFAULT_LENSES = [
+    { name: 'ARRI Signature Prime 25mm', type: 'Prime', focalMin: '25', focalMax: '25', maxAperture: '1.8', mount: 'PL' },
+    { name: 'ARRI Signature Prime 35mm', type: 'Prime', focalMin: '35', focalMax: '35', maxAperture: '1.8', mount: 'PL' },
+    { name: 'ARRI Signature Prime 47mm', type: 'Prime', focalMin: '47', focalMax: '47', maxAperture: '1.8', mount: 'PL' },
+    { name: 'ARRI Signature Prime 65mm', type: 'Prime', focalMin: '65', focalMax: '65', maxAperture: '1.8', mount: 'PL' },
+    { name: 'ARRI Signature Prime 95mm', type: 'Prime', focalMin: '95', focalMax: '95', maxAperture: '1.8', mount: 'PL' },
+    { name: 'Zeiss Supreme Prime 18mm', type: 'Prime', focalMin: '18', focalMax: '18', maxAperture: '1.8', mount: 'PL' },
+    { name: 'Cooke S7/i 32mm', type: 'Prime', focalMin: '32', focalMax: '32', maxAperture: '2', mount: 'PL' },
+    { name: 'Angenieux Optimo 24-290mm', type: 'Zoom', focalMin: '24', focalMax: '290', maxAperture: '2.8', mount: 'PL' },
+    { name: 'Angenieux Optimo 45-120mm', type: 'Zoom', focalMin: '45', focalMax: '120', maxAperture: '2.8', mount: 'PL' },
+    { name: 'Fujinon Premista 28-100mm', type: 'Zoom', focalMin: '28', focalMax: '100', maxAperture: '2.9', mount: 'PL' }
+  ];
+
+  var META_BUDGET = 4.5 * 1024 * 1024;   // localStorage now holds metadata only
+  var PHOTO_MAX_DIM = 1400;
+  var PHOTO_QUALITY = 0.68;
+  var RENDER_LIMIT = 300;                // rows drawn at once; "load more" extends it
+  var URL_CACHE_MAX = 800;
+  var PDF_MAX_BYTES = 16 * 1024 * 1024;  // downloads capability hard limit
+  var THUMB_MAX_DIM = 300;
+  var THUMB_QUALITY = 0.5;
+  var THUMB_BUDGET = 3.2 * 1024 * 1024;  // localStorage room reserved for fallback thumbs
+  var PROBE_KEY = 'takelog_probe';
+  var PDF_PER_PAGE = 8;
+
+  var storageOk = false;
+  var idbOk = false;
+  var photoDb = null;
+  var persisted = null;
+  var estimate = null;                    // {usage, quota} from navigator.storage
+  var urlCache = {};                      // ref -> objectURL (bounded, LRU)
+  var urlOrder = [];
+  var videoUrlCache = {}, videoLoading = {}, videoFailed = {};
+  var data = { lenses: [], shots: [] };
+  var ui = { view: 'report', search: '', modal: null, editingShotId: null, editingLensId: null,
+             shotDraft: null, lensDraft: null, banner: null, toast: null,
+             selectMode: false, selected: {}, limit: RENDER_LIMIT, exporting: null,
+             exportOpts: null };
+  var confirmState = null;
+  var downloadsApi = null;
+  var probe = null;        // what actually survived since the last visit
+  var presence = null;     // sampled check: are the referenced photos still there?
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  /* ================= storage =================
+   * localStorage : shot/lens metadata only — small, and the store this browser keeps.
+   * IndexedDB    : every photo and video blob. Photos are fetched per thumbnail as
+   *                they scroll into view, so a library of thousands never has to be
+   *                loaded (or held in memory) all at once. */
+  var DB_NAME = 'takelog_photos';
+  var PHOTO_STORE = 'photos';
+  var VIDEO_STORE = 'videos';
+  var DB_VERSION = 2;
+
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
+      p.then(function (v) { if (!done) { done = true; clearTimeout(t); resolve(v); } },
+        function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
+    });
+  }
+  function openDB() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no-idb')); return; }
+      var req;
+      try { req = window.indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function (e) {
+        var d = e.target.result;
+        if (!d.objectStoreNames.contains(PHOTO_STORE)) d.createObjectStore(PHOTO_STORE, { keyPath: 'id' });
+        if (!d.objectStoreNames.contains(VIDEO_STORE)) d.createObjectStore(VIDEO_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = function (e) { resolve(e.target.result); };
+      req.onerror = function () { reject(req.error || new Error('open-failed')); };
+      req.onblocked = function () { reject(new Error('blocked')); };
+    });
+  }
+  function idbPut(id, blob, store) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var name = store || PHOTO_STORE;
+        var tx = photoDb.transaction(name, 'readwrite');
+        tx.objectStore(name).put({ id: id, blob: blob });
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      } catch (e) { reject(e); }
+    });
+  }
+  function idbDelete(id, store) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var name = store || PHOTO_STORE;
+        var tx = photoDb.transaction(name, 'readwrite');
+        tx.objectStore(name).delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      } catch (e) { reject(e); }
+    });
+  }
+  function idbGetOne(id, store) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var name = store || PHOTO_STORE;
+        var req = photoDb.transaction(name, 'readonly').objectStore(name).get(id);
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function cacheUrl(ref, blob) {
+    if (urlCache[ref]) return urlCache[ref];
+    var url;
+    try { url = URL.createObjectURL(blob); } catch (e) { return ''; }
+    urlCache[ref] = url;
+    urlOrder.push(ref);
+    while (urlOrder.length > URL_CACHE_MAX) {
+      var old = urlOrder.shift();
+      if (old !== ref && urlCache[old]) {
+        try { URL.revokeObjectURL(urlCache[old]); } catch (e) {}
+        delete urlCache[old];
+      }
+    }
+    return url;
+  }
+  // Full-size photos live in IndexedDB; a small thumbnail is also kept in
+  // localStorage, which is the store that has actually survived on this device. If
+  // IndexedDB is wiped, the log still shows a recognisable frame for every shot that
+  // has a thumbnail instead of going blank.
+  function photoSrc(s) {
+    if (s.photoRef && urlCache[s.photoRef]) return urlCache[s.photoRef];
+    if (s.thumb) return s.thumb;
+    if (s.photo) return s.photo;                       // legacy inline copy
+    return '';
+  }
+  function hasAnyPhoto(s) { return !!(s.photoRef || s.thumb || s.photo); }
+  function makeThumb(img, cb) {
+    try {
+      var w = img.width, h = img.height, m = THUMB_MAX_DIM;
+      if (!w || !h) { cb(''); return; }
+      if (w >= h && w > m) { h = Math.round(h * m / w); w = m; }
+      else if (h > w && h > m) { w = Math.round(w * m / h); h = m; }
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      cb(c.toDataURL('image/jpeg', THUMB_QUALITY));
+    } catch (e) { cb(''); }
+  }
+  // Keeps the newest thumbnails and drops the oldest once the log gets heavy, so the
+  // shoot you are on now is always the one that stays visible.
+  function trimThumbs() {
+    var i = 0;
+    while (metaUsage() > THUMB_BUDGET && i < data.shots.length) {
+      if (data.shots[i].thumb) data.shots[i].thumb = '';
+      i++;
+    }
+  }
+  function videoSrc(s) { return (s.videoRef && videoUrlCache[s.videoRef]) || ''; }
+  function ensureVideoLoaded(s) {
+    if (!s || !s.videoRef || !idbOk) return;
+    if (videoUrlCache[s.videoRef] || videoLoading[s.videoRef]) return;
+    var ref = s.videoRef;
+    videoLoading[ref] = true;
+    withTimeout(idbGetOne(ref, VIDEO_STORE), 15000).then(function (rec) {
+      videoLoading[ref] = false;
+      if (rec && rec.blob) { try { videoUrlCache[ref] = URL.createObjectURL(rec.blob); } catch (e) {} }
+      else { videoFailed[ref] = true; }
+      mount();
+    }, function () { videoLoading[ref] = false; videoFailed[ref] = true; mount(); });
+  }
+
+  // A read AND a write must both succeed — some browsers hand back a localStorage
+  // object that throws, or silently discards, in a third-party context.
+  function storageWorks() {
+    try {
+      var k = '__takelog_rw__';
+      window.localStorage.setItem(k, '1');
+      var ok = window.localStorage.getItem(k) === '1';
+      window.localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function loadData() {
+    try {
+      var raw = window.localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.lenses) || !Array.isArray(parsed.shots)) return null;
+      return parsed;
+    } catch (e) { return null; }
+  }
+  function persist() {
+    try { window.localStorage.setItem(LS_KEY, JSON.stringify(data)); return true; }
+    catch (e) { return false; }
+  }
+  function seedDefaultLenses() {
+    data.lenses = DEFAULT_LENSES.map(function (l) { return Object.assign({ id: uid() }, l); });
+  }
+  function metaUsage() {
+    try { return new Blob([JSON.stringify(data)]).size; } catch (e) { return JSON.stringify(data).length; }
+  }
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmtBytes(b) {
+    if (b == null) return '—';
+    if (b < 1024) return b + 'B';
+    if (b < 1024 * 1024) return Math.round(b / 1024) + 'KB';
+    if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + 'MB';
+    return (b / (1024 * 1024 * 1024)).toFixed(2) + 'GB';
+  }
+  function pad3(n) { return ('00' + n).slice(-3); }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(sec || 0));
+    return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+  }
+  function lensById(id) {
+    for (var i = 0; i < data.lenses.length; i++) if (data.lenses[i].id === id) return data.lenses[i];
+    return null;
+  }
+  function shotIndexMap() {
+    var m = {};
+    data.shots.forEach(function (s, i) { m[s.id] = i + 1; });
+    return m;
+  }
+  function sceneCount() {
+    var seen = {}, n = 0;
+    data.shots.forEach(function (s) { var k = s.scene || '—'; if (!seen[k]) { seen[k] = 1; n++; } });
+    return n;
+  }
+  function videoCount() {
+    var n = 0;
+    data.shots.forEach(function (s) { if (s.videoRef) n++; });
+    return n;
+  }
+  function selectedShots() {
+    return data.shots.filter(function (s) { return ui.selected[s.id]; });
+  }
+  function selectedCount() { return Object.keys(ui.selected).length; }
+  function newShotDraft() {
+    var last = data.shots.length ? data.shots[data.shots.length - 1] : null;
+    return {
+      id: uid(), scene: '', cut: '', camera: last ? last.camera : '',
+      lensId: last ? last.lensId : '', focalLength: last ? last.focalLength : '',
+      tstop: last ? last.tstop : '', nd: last ? last.nd : '', fps: last ? last.fps : '23.98',
+      shutter: last ? last.shutter : '', notes: '', photo: '', photoRef: '', thumb: '',
+      videoRef: '', videoDur: 0, videoSize: 0
+    };
+  }
+  function newLensDraft() {
+    return { id: uid(), name: '', type: 'Prime', focalMin: '', focalMax: '', maxAperture: '', mount: '' };
+  }
+
+  /* ---------- status strip ---------- */
+  function segBar(pct) {
+    var n = 12, on = Math.max(pct > 0 ? 1 : 0, Math.round(pct / 100 * n)), out = '';
+    for (var i = 0; i < n; i++) out += '<i class="' + (i < on ? (pct >= 85 ? 'hot' : 'on') : '') + '"></i>';
+    return '<span class="segbar">' + out + '</span>';
+  }
+  function storeCell() {
+    if (estimate && estimate.quota) {
+      var pct = Math.min(100, Math.round(estimate.usage / estimate.quota * 100));
+      return '<div class="ro grow"><span class="ro-k">STORE</span>' + segBar(pct) +
+        '<span class="ro-v">' + fmtBytes(estimate.usage) + ' / ' + fmtBytes(estimate.quota) + '</span>' +
+        '<button class="tinybtn" data-action="open-storage">STORAGE</button>' +
+        '<button class="tinybtn" data-action="open-lenses" style="margin-left:auto;">LENSES</button></div>';
+    }
+    var pct2 = Math.min(100, Math.round(metaUsage() / META_BUDGET * 100));
+    return '<div class="ro grow"><span class="ro-k">LOG</span>' + segBar(pct2) +
+      '<span class="ro-v">' + fmtBytes(metaUsage()) + '</span>' +
+      '<button class="tinybtn" data-action="open-storage">STORAGE</button>' +
+      '<button class="tinybtn" data-action="open-lenses" style="margin-left:auto;">LENSES</button></div>';
+  }
+  function renderStrip() {
+    var tab = function (id, label) {
+      return '<button class="vtab' + (ui.view === id ? ' on' : '') + '" data-action="set-view" data-view="' + id + '">' + label + '</button>';
+    };
+    return '' +
+      '<div class="strip">' +
+      '<div class="strip-main">' +
+      '<h1 class="wordmark">Tail Slate</h1>' +
+      '<button class="tinybtn' + (ui.selectMode ? ' on' : '') + '" data-action="toggle-select">SELECT</button>' +
+      '<div class="viewtabs">' + tab('report', 'REPORT') + tab('contact', 'CONTACT') + '</div>' +
+      '</div>' +
+      (storageOk ?
+        '<div class="readout">' +
+        '<div class="ro"><span class="ro-k">SHOTS</span><span class="ro-v">' + pad3(data.shots.length) + '</span></div>' +
+        '<div class="ro"><span class="ro-k">SCENES</span><span class="ro-v">' + pad3(sceneCount()) + '</span></div>' +
+        '<div class="ro"><span class="ro-k">VIDEO</span><span class="ro-v">' + (idbOk ? pad3(videoCount()) : 'N/A') + '</span></div>' +
+        '<div class="ro"><span class="ro-k">KEEP</span><span class="ro-v">' +
+        (persisted === true ? 'ON' : persisted === false ? 'OFF' : '—') + '</span></div>' +
+        storeCell() +
+        '</div>' : '') +
+      (storageOk ? '<div class="searchwrap"><input type="text" id="searchInput" placeholder="シーン / カメラ / レンズ で絞り込み" value="' + esc(ui.search) + '"></div>' : '') +
+      (ui.banner ? '<div class="notice' + (ui.banner.type === 'err' ? ' err' : '') + '">' + esc(ui.banner.text) +
+        (ui.banner.pct != null ? '<div class="prog"><i style="width:' + ui.banner.pct + '%"></i></div>' : '') + '</div>' : '') +
+      (!idbOk && storageOk ? '<div class="notice err">写真と動画を保存する領域がこの環境では使えません。記録はできますが画像は残りません。</div>' : '') +
+      (!storageOk ? '<div class="notice err">このブラウザでは保存できません(プライベートブラウズなど)。入力しても記録は残りません。</div>' : '') +
+      '</div>';
+  }
+
+  /* ---------- list ---------- */
+  function filteredShots() {
+    var q = ui.search.trim().toLowerCase();
+    var list = data.shots.slice().reverse();
+    if (!q) return list;
+    return list.filter(function (s) {
+      var lens = lensById(s.lensId);
+      var hay = [s.scene, s.cut, s.camera, s.notes, lens ? lens.name : '', s.fps, s.tstop, s.nd].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+  }
+  function groupByScene(list) {
+    var order = [], map = {};
+    list.forEach(function (s) {
+      var k = s.scene || '—';
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(s);
+    });
+    return order.map(function (k) { return { scene: k, shots: map[k] }; });
+  }
+  function sceneMeta(shots) {
+    var vids = 0, imgs = 0;
+    shots.forEach(function (s) { if (s.videoRef) vids++; else if (hasAnyPhoto(s)) imgs++; });
+    var parts = [pad3(shots.length) + ' shots'];
+    if (imgs) parts.push(imgs + ' img');
+    if (vids) parts.push(vids + ' vid');
+    return parts.join(' · ');
+  }
+  // An <img> with no src yet: hydrateThumbs() fills it in when it scrolls into view.
+  function thumbInner(s) {
+    var src = photoSrc(s);
+    if (src) return '<img src="' + src + '" alt="">';
+    if (s.photoRef && idbOk) return '<img data-pref="' + esc(s.photoRef) + '" alt="">';
+    return '—';
+  }
+  function dataCell(k, v) { return '<span class="d"><i>' + k + '</i><b>' + esc(v) + '</b></span>'; }
+  function renderRow(s, idxMap) {
+    var lens = lensById(s.lensId);
+    var cells = '';
+    if (s.focalLength) cells += dataCell('MM', s.focalLength);
+    if (s.tstop) cells += dataCell('T', s.tstop);
+    if (s.nd) cells += dataCell('ND', s.nd);
+    if (s.fps) cells += dataCell('FPS', s.fps);
+    if (s.shutter) cells += dataCell('SH', s.shutter);
+    var on = !!ui.selected[s.id];
+    return '' +
+      '<div class="row' + (on ? ' sel' : '') + '" data-action="tap-shot" data-id="' + s.id + '">' +
+      '<div class="c-idx">' + pad3(idxMap[s.id] || 0) + '</div>' +
+      '<div class="c-slate"><span class="sc">' + esc(s.scene || '—') + '</span>' +
+      (s.cut ? '<span class="sep">/</span><span class="ct">' + esc(s.cut) + '</span>' : '') + '</div>' +
+      '<div class="c-img">' + thumbInner(s) +
+      (s.videoRef ? '<span class="mbadge">▶ ' + fmtDur(s.videoDur) + '</span>' : '') +
+      (ui.selectMode ? '<span class="tick' + (on ? ' on' : '') + '"></span>' : '') + '</div>' +
+      '<div class="c-body">' +
+      '<div class="c-cam">' + esc(s.camera || '—') + '</div>' +
+      '<div class="c-lens">' + esc(lens ? lens.name : '') + '</div></div>' +
+      '<div class="c-data">' + cells + '</div>' +
+      '<div class="c-note">' + esc(s.notes || '') + '</div>' +
+      '</div>';
+  }
+  function renderFrame(s, idxMap) {
+    var on = !!ui.selected[s.id];
+    return '<div class="frame' + (on ? ' sel' : '') + '" data-action="tap-shot" data-id="' + s.id + '">' +
+      thumbInner(s) +
+      '<div class="frame-tag"><span class="fidx">' + pad3(idxMap[s.id] || 0) + '</span>' +
+      '<span>' + esc(s.scene || '—') + (s.cut ? '/' + esc(s.cut) : '') + '</span>' +
+      (s.videoRef ? '<span class="fvid">▶ ' + fmtDur(s.videoDur) + '</span>' : '') + '</div>' +
+      (ui.selectMode ? '<span class="tick' + (on ? ' on' : '') + '"></span>' : '') +
+      '</div>';
+  }
+  function sceneBlock(g, inner) {
+    var allOn = g.shots.every(function (s) { return ui.selected[s.id]; });
+    return '<section class="sblock">' +
+      '<header class="sblock-head"><span class="sb-k">SCENE</span>' +
+      '<span class="sb-v">' + esc(g.scene) + '</span>' +
+      '<span class="sb-meta">' + sceneMeta(g.shots) + '</span>' +
+      (ui.selectMode ? '<button class="tinybtn' + (allOn ? ' on' : '') + '" data-action="select-scene" data-scene="' +
+        esc(g.scene) + '">' + (allOn ? 'CLEAR' : 'ALL') + '</button>' : '') +
+      '</header>' + inner + '</section>';
+  }
+  function renderMain() {
+    if (!storageOk) return '<div class="empty"><span class="ecode">STORAGE UNAVAILABLE</span>保存機能が使えないため表示できません。</div>';
+    if (!data.shots.length) return '<div class="empty"><span class="ecode">NO RECORDS</span>まだ記録がありません。<br>下の「撮影して記録」で最初のショットを残しましょう。</div>';
+    var all = filteredShots();
+    if (!all.length) return '<div class="empty"><span class="ecode">NO MATCH</span>「' + esc(ui.search) + '」に一致する記録はありません。</div>';
+    var list = all.slice(0, ui.limit);
+    var idxMap = shotIndexMap();
+    var body = '<div class="blocks">' + groupByScene(list).map(function (g) {
+      return ui.view === 'contact'
+        ? sceneBlock(g, '<div class="contact">' + g.shots.map(function (s) { return renderFrame(s, idxMap); }).join('') + '</div>')
+        : sceneBlock(g, g.shots.map(function (s) { return renderRow(s, idxMap); }).join(''));
+    }).join('') + '</div>';
+    if (all.length > list.length) {
+      body += '<div class="morewrap"><button class="btn" data-action="show-more">さらに表示 (' +
+        (all.length - list.length) + ' 件)</button></div>';
+    }
+    return body;
+  }
+
+  /* ---------- sheets ---------- */
+  function chipRow(name, options, current) {
+    return '<div class="chiprow" data-chipgroup="' + name + '">' + options.map(function (o) {
+      return '<span class="chip' + (String(current) === String(o) ? ' sel' : '') + '" data-chipval="' + esc(o) + '">' + esc(o) + '</span>';
+    }).join('') + '</div>';
+  }
+  function fieldLabel(code, jp) {
+    return '<label><span class="fk">' + code + '</span><span class="fl">' + jp + '</span></label>';
+  }
+  function renderPhotoField(d) {
+    if (d.videoRef) {
+      var vsrc = videoSrc(d);
+      return (vsrc
+          ? '<div class="shot-prev"><video src="' + vsrc + '" controls playsinline preload="metadata"></video></div>'
+          : (videoFailed[d.videoRef]
+              ? '<div class="vloading">動画を読み込めませんでした</div>'
+              : '<div class="vloading">READING…</div>')) +
+        '<div class="mediainfo"><span>VIDEO</span><span><b>' + fmtDur(d.videoDur) + '</b></span>' +
+        (d.videoSize ? '<span><b>' + fmtBytes(d.videoSize) + '</b></span>' : '') +
+        '<button class="txtbtn" data-action="remove-photo" style="margin-left:auto;">REMOVE</button></div>';
+    }
+    if (hasAnyPhoto(d)) {
+      var full = d.photoRef && urlCache[d.photoRef];
+      var inner = full ? '<img src="' + full + '" alt="">'
+        : (d.photoRef && idbOk) ? '<img data-pref="' + esc(d.photoRef) + '" src="' + (d.thumb || '') + '" alt="">'
+        : '<img src="' + (d.thumb || d.photo) + '" alt="">';
+      return '<div class="shot-prev">' + inner +
+        '<button class="shot-rm" data-action="remove-photo">REMOVE</button></div>' +
+        '<div class="mediainfo"><span>PHOTO</span>' +
+        (d.thumb && !d.photoRef ? '<span>控えのみ</span>' : '') + '</div>';
+    }
+    return '<div class="media-pick">' +
+      '<label class="shot-drop"><span class="dcode">PHOTO</span><span>写真</span>' +
+      '<input type="file" accept="image/*" id="f-photo" style="display:none;"></label>' +
+      (idbOk
+        ? '<label class="shot-drop"><span class="dcode">VIDEO</span><span>動画</span>' +
+          '<input type="file" accept="video/*" id="f-video" style="display:none;"></label>'
+        : '<div class="shot-drop" style="cursor:default;opacity:0.55;"><span class="dcode">VIDEO</span>' +
+          '<span>この環境では使えません</span></div>') +
+      '</div>';
+  }
+  function renderShotModal() {
+    var d = ui.shotDraft;
+    var idxMap = shotIndexMap();
+    var lensOptions = data.lenses.map(function (l) {
+      return '<option value="' + l.id + '"' + (d.lensId === l.id ? ' selected' : '') + '>' + esc(l.name) + '</option>';
+    }).join('');
+    return '' +
+      '<div class="scrim" data-action="close-modal-bg"><div class="sheet" data-stop="1">' +
+      '<div class="sheet-head"><h2>' + (ui.editingShotId ? 'Edit Shot' : 'New Shot') + '</h2>' +
+      '<span class="sub">NO. ' + pad3(ui.editingShotId ? (idxMap[d.id] || 0) : data.shots.length + 1) + '</span></div>' +
+      '<div class="sheet-body">' +
+      '<div class="row2">' +
+      '<div class="field">' + fieldLabel('SC', 'シーン') + '<input type="text" id="f-scene" value="' + esc(d.scene) + '" placeholder="12"></div>' +
+      '<div class="field">' + fieldLabel('CT', 'カット') + '<input type="text" id="f-cut" value="' + esc(d.cut) + '" placeholder="3"></div>' +
+      '</div>' +
+      '<div class="field">' + fieldLabel('CAM', 'カメラ') + '<input type="text" id="f-camera" list="cameraList" value="' + esc(d.camera) + '" placeholder="ARRI ALEXA 35">' +
+      '<datalist id="cameraList">' + CAMERA_PRESETS.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist></div>' +
+      '<div class="field">' + fieldLabel('LENS', 'レンズ') + '<select id="f-lens"><option value="">未選択</option>' + lensOptions + '</select></div>' +
+      '<div class="field">' + fieldLabel('MM', '焦点距離') + '<input type="text" id="f-focal" value="' + esc(d.focalLength) + '" placeholder="35"></div>' +
+      '<div class="field">' + fieldLabel('T', '絞り') + chipRow('tstop', TSTOP_PRESETS, d.tstop) +
+      '<input class="subinput" type="text" id="f-tstop" value="' + esc(d.tstop) + '" placeholder="直接入力"></div>' +
+      '<div class="field">' + fieldLabel('ND', 'NDフィルター') + chipRow('nd', ND_PRESETS, d.nd || 'Clear') +
+      '<input class="subinput" type="text" id="f-nd" value="' + esc(d.nd) + '" placeholder="直接入力"></div>' +
+      '<div class="field">' + fieldLabel('FPS', 'フレームレート') + chipRow('fps', FPS_PRESETS, d.fps) +
+      '<input class="subinput" type="text" id="f-fps" value="' + esc(d.fps) + '" placeholder="直接入力"></div>' +
+      '<div class="field">' + fieldLabel('SH', 'シャッター') + '<input type="text" id="f-shutter" value="' + esc(d.shutter) + '" placeholder="180°"></div>' +
+      '<div class="field">' + fieldLabel('MEDIA', '写真 / 動画') + renderPhotoField(d) + '</div>' +
+      '<div class="field">' + fieldLabel('NOTE', 'メモ') + '<textarea id="f-notes" placeholder="任意">' + esc(d.notes) + '</textarea></div>' +
+      '</div>' +
+      '<div class="sheet-actions">' +
+      (ui.editingShotId ? '<button class="btn btn-danger" data-action="delete-shot">削除</button>' : '') +
+      '<button class="btn" data-action="close-modal">キャンセル</button>' +
+      '<button class="btn btn-accent" data-action="save-shot">保存</button>' +
+      '</div></div></div>';
+  }
+  function renderLensListModal() {
+    var items = data.lenses.map(function (l) {
+      var meta = l.type === 'Zoom' ? (l.focalMin + '-' + l.focalMax + 'mm') : (l.focalMin + 'mm');
+      if (l.maxAperture) meta += ' · T' + l.maxAperture;
+      if (l.mount) meta += ' · ' + l.mount;
+      return '<div class="lensrow"><div><div class="lens-nm">' + esc(l.name) + '</div>' +
+        '<div class="lens-mt">' + esc(meta) + '</div></div><div class="lens-acts">' +
+        '<button class="txtbtn" data-action="edit-lens" data-id="' + l.id + '">EDIT</button>' +
+        '<button class="txtbtn" data-action="delete-lens" data-id="' + l.id + '">DELETE</button>' +
+        '</div></div>';
+    }).join('');
+    return '<div class="scrim" data-action="close-modal-bg"><div class="sheet" data-stop="1">' +
+      '<div class="sheet-head"><h2>Lens Kit</h2><span class="sub">' + pad3(data.lenses.length) + ' 本</span></div>' +
+      '<div class="sheet-body">' +
+      (data.lenses.length ? items : '<div class="empty" style="padding:28px 0;"><span class="ecode">EMPTY KIT</span>レンズが登録されていません。</div>') +
+      '</div><div class="sheet-actions">' +
+      '<button class="btn" data-action="close-modal">閉じる</button>' +
+      '<button class="btn btn-accent" data-action="new-lens">＋ レンズを追加</button>' +
+      '</div></div></div>';
+  }
+  function renderLensFormModal() {
+    var d = ui.lensDraft;
+    return '<div class="scrim" data-action="close-modal-bg"><div class="sheet" data-stop="1">' +
+      '<div class="sheet-head"><h2>' + (ui.editingLensId ? 'Edit Lens' : 'New Lens') + '</h2></div>' +
+      '<div class="sheet-body">' +
+      '<div class="field">' + fieldLabel('NAME', 'レンズ名') + '<input type="text" id="l-name" value="' + esc(d.name) + '" placeholder="Zeiss Supreme Prime 35mm"></div>' +
+      '<div class="field">' + fieldLabel('TYPE', 'タイプ') + chipRow('lenstype', ['Prime', 'Zoom'], d.type) + '</div>' +
+      (d.type === 'Zoom'
+        ? '<div class="row2"><div class="field">' + fieldLabel('WIDE', '広角側 mm') + '<input type="text" id="l-focalmin" value="' + esc(d.focalMin) + '"></div>' +
+          '<div class="field">' + fieldLabel('TELE', '望遠側 mm') + '<input type="text" id="l-focalmax" value="' + esc(d.focalMax) + '"></div></div>'
+        : '<div class="field">' + fieldLabel('MM', '焦点距離') + '<input type="text" id="l-focalmin" value="' + esc(d.focalMin) + '"></div>') +
+      '<div class="row2">' +
+      '<div class="field">' + fieldLabel('T', '開放T値(任意)') + '<input type="text" id="l-aperture" value="' + esc(d.maxAperture) + '"></div>' +
+      '<div class="field">' + fieldLabel('MOUNT', 'マウント(任意)') + '<input type="text" id="l-mount" value="' + esc(d.mount) + '"></div>' +
+      '</div></div><div class="sheet-actions">' +
+      '<button class="btn" data-action="back-to-lenslist">戻る</button>' +
+      '<button class="btn btn-accent" data-action="save-lens">保存</button>' +
+      '</div></div></div>';
+  }
+
+  function renderStorageModal() {
+    var cov = thumbCoverage();
+    var line = function (k, v, warn) {
+      return '<div class="srow"><span class="sk">' + k + '</span><span class="sv' +
+        (warn ? ' warn' : '') + '">' + v + '</span></div>';
+    };
+    var yn = function (b) { return b === null || b === undefined ? '確認中…' : (b ? '残っていた' : '消えていた'); };
+    var body = '';
+    if (probe && probe.ranBefore) {
+      body += '<div class="fk" style="margin-bottom:6px;">前回この端末で開いたときのデータ</div>' +
+        line('記録(localStorage)', yn(probe.ls), probe.ls === false) +
+        line('写真(IndexedDB)', yn(probe.idb), probe.idb === false);
+    } else {
+      body += '<div class="hint">この端末では初めての起動です。次に開いたとき、どちらが残ったかをここに表示します。</div>';
+    }
+    body += '<div class="fk" style="margin:14px 0 6px;">いまの状態</div>' +
+      line('写真の保存領域', idbOk ? '使える' : '使えない', !idbOk) +
+      line('消さない設定 (KEEP)', persisted === true ? 'ON' : persisted === false ? 'OFF' : '—', persisted === false) +
+      (estimate && estimate.quota ? line('使用量', fmtBytes(estimate.usage) + ' / ' + fmtBytes(estimate.quota)) : '') +
+      line('小さい控えつき', cov.thumbs + ' / ' + cov.total + ' 件') +
+      (presence ? line('直近の写真の実在確認',
+        presence.checked ? (presence.checked - presence.missing) + ' / ' + presence.checked + ' 件あり' : '対象なし',
+        presence.missing > 0) : line('直近の写真の実在確認', '確認中…'));
+
+    var advice = '';
+    if (probe && probe.idb === false && probe.ls === true) {
+      advice = '<div class="notice err" style="border:0;border-radius:3px;margin-top:14px;">' +
+        'このブラウザは、記録は残しますが写真の保存領域だけを消しています。' +
+        'ホーム画面に追加して、そこから開くと消えなくなることが多いです。</div>';
+    } else if (persisted === false) {
+      advice = '<div class="notice" style="border:0;border-radius:3px;margin-top:14px;">' +
+        '「消さない設定」が OFF です。空き容量が減ると写真が消される場合があります。' +
+        'ホーム画面に追加して開くと ON になりやすくなります。</div>';
+    }
+    return '<div class="scrim" data-action="close-modal-bg"><div class="sheet" data-stop="1">' +
+      '<div class="sheet-head"><h2>Storage</h2></div>' +
+      '<div class="sheet-body">' + body + advice +
+      '<div class="hint" style="margin-top:14px;line-height:1.9;">' +
+      '<b>写真を消さないために</b><br>' +
+      '1. Safariでこのページを開く<br>' +
+      '2. 共有ボタン → 「ホーム画面に追加」<br>' +
+      '3. 以後はホーム画面のアイコンから開く<br>' +
+      'この形で開くと独立したアプリ扱いになり、保存領域が消されにくくなります。' +
+      '</div></div>' +
+      '<div class="sheet-actions"><button class="btn" data-action="close-modal">閉じる</button></div>' +
+      '</div></div>';
+  }
+  function renderExportModal() {
+    var o = ui.exportOpts;
+    var n = selectedCount();
+    var pages = Math.ceil(n / o.perPage);
+    return '<div class="scrim" data-action="close-modal-bg"><div class="sheet" data-stop="1">' +
+      '<div class="sheet-head"><h2>Export PDF</h2><span class="sub">' + pad3(n) + ' 件 / ' + pages + ' ページ</span></div>' +
+      '<div class="sheet-body">' +
+      '<div class="field">' + fieldLabel('NAME', 'ファイル名') +
+      '<input type="text" id="x-name" value="' + esc(o.name) + '" placeholder="camera-report">' +
+      '<div class="hint">.pdf は自動で付きます</div></div>' +
+      '<div class="field">' + fieldLabel('PER PAGE', '1ページあたりの枚数') +
+      chipRow('perpage', ['4', '6', '8'], String(o.perPage)) +
+      '<div class="hint">少ないほど写真が大きくなります</div></div>' +
+      '<div class="field">' + fieldLabel('FIT', '写真の収め方') +
+      chipRow('fit', ['全体を表示', '枠いっぱい'], o.fit === 'cover' ? '枠いっぱい' : '全体を表示') +
+      '<div class="hint">「全体を表示」は画角を切らずに収めます</div></div>' +
+      '<div class="hint" style="margin-top:2px;">保存先は、書き出したあとに出る端末の保存画面で選べます。</div>' +
+      '</div><div class="sheet-actions">' +
+      '<button class="btn" data-action="close-modal">キャンセル</button>' +
+      '<button class="btn btn-accent" data-action="run-export">書き出す</button>' +
+      '</div></div></div>';
+  }
+  function renderCmdbar() {
+    if (!storageOk) return '';
+    if (ui.selectMode) {
+      var n = selectedCount();
+      return '<div class="cmdbar">' +
+        '<button class="cmd" data-action="toggle-select">選択解除</button>' +
+        '<span class="selcount">' + pad3(n) + ' 件</span>' +
+        '<button class="cmd cmd-accent" data-action="open-export"' + (n ? '' : ' disabled') + '>PDFに書き出す</button>' +
+        '</div>';
+    }
+    var accept = idbOk ? 'image/*,video/*' : 'image/*';
+    return '<div class="cmdbar">' +
+      '<button class="cmd" data-action="new-shot">手入力</button>' +
+      '<label class="cmd">ライブラリ' +
+      '<input type="file" accept="' + accept + '" id="libPhoto" style="display:none;"></label>' +
+      '<label class="cmd cmd-rec"><span class="recdot"></span>撮影' +
+      '<input type="file" accept="' + accept + '" capture="environment" id="quickPhoto" style="display:none;"></label>' +
+      '</div>';
+  }
+  function render() {
+    var html = renderStrip() + '<main>' + renderMain() + '</main>' + renderCmdbar();
+    if (ui.toast) html += '<div class="toast">' + esc(ui.toast) + '</div>';
+    if (ui.modal === 'shot') html += renderShotModal();
+    if (ui.modal === 'lens-list') html += renderLensListModal();
+    if (ui.modal === 'lens-form') html += renderLensFormModal();
+    if (ui.modal === 'export') html += renderExportModal();
+    if (ui.modal === 'storage') html += renderStorageModal();
+    return html;
+  }
+
+  var thumbObserver = null;
+  function hydrateThumbs() {
+    if (!idbOk || !document.querySelectorAll) return;
+    var nodes = document.querySelectorAll('img[data-pref]');
+    if (!nodes || !nodes.length) return;
+    var load = function (el) {
+      var ref = el.getAttribute('data-pref');
+      if (!ref) return;
+      el.removeAttribute('data-pref');
+      if (urlCache[ref]) { el.src = urlCache[ref]; return; }
+      idbGetOne(ref, PHOTO_STORE).then(function (rec) {
+        if (rec && rec.blob) { var u = cacheUrl(ref, rec.blob); if (u) el.src = u; }
+      }).catch(function () {});
+    };
+    if (typeof IntersectionObserver === 'function') {
+      if (thumbObserver) thumbObserver.disconnect();
+      thumbObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { thumbObserver.unobserve(en.target); load(en.target); }
+        });
+      }, { rootMargin: '600px' });
+      Array.prototype.forEach.call(nodes, function (n) { thumbObserver.observe(n); });
+    } else {
+      Array.prototype.forEach.call(nodes, load);
+    }
+  }
+  function mount(preserveFocus) {
+    var app = document.getElementById('app');
+    var activeId = null, selStart = null, selEnd = null;
+    if (preserveFocus && document.activeElement && document.activeElement.id) {
+      activeId = document.activeElement.id;
+      try { selStart = document.activeElement.selectionStart; selEnd = document.activeElement.selectionEnd; } catch (e) {}
+    }
+    app.innerHTML = render();
+    if (activeId) {
+      var el = document.getElementById(activeId);
+      if (el) { el.focus(); if (selStart != null) { try { el.setSelectionRange(selStart, selEnd); } catch (e) {} } }
+    }
+    hydrateThumbs();
+  }
+
+  /* ---------- capture ---------- */
+  function compressImage(file, cb) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.width, h = img.height, maxDim = PHOTO_MAX_DIM;
+        if (w >= h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else if (h > w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+        var canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        makeThumb(img, function (thumb) { cb(canvas, thumb); });
+      };
+      img.onerror = function () { cb(null, ''); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  // Photos are written to IndexedDB. Without it there is nowhere to put thousands of
+  // images, so the app records the shot and says plainly that the picture was dropped.
+  function resolvePhoto(canvas, thumb, cb) {
+    if (!canvas) { cb({ photo: '', photoRef: '', thumb: '' }); return; }
+    if (!idbOk) {
+      // No blob store: the thumbnail alone is the record, and it still persists.
+      cb({ photo: '', photoRef: '', thumb: thumb || '' },
+         thumb ? '' : '写真を保存できませんでした(保存領域が使えません)。');
+      return;
+    }
+    canvas.toBlob(function (blob) {
+      if (!blob) { cb({ photo: '', photoRef: '', thumb: thumb || '' }, '写真を変換できませんでした。'); return; }
+      var ref = uid();
+      idbPut(ref, blob).then(function () {
+        cacheUrl(ref, blob);
+        cb({ photo: '', photoRef: ref, thumb: thumb || '' });
+      }).catch(function () {
+        cb({ photo: '', photoRef: '', thumb: thumb || '' },
+           '大きい写真を保存できませんでした。小さい控えだけ残しています。');
+      });
+    }, 'image/jpeg', PHOTO_QUALITY);
+  }
+
+  var MAX_VIDEO_BYTES = 400 * 1024 * 1024;
+  function videoPoster(file, cb) {
+    var url = '', v, done = false, timer = null;
+    function finish(dataUrl, dur) {
+      if (done) return;
+      done = true;
+      try { clearTimeout(timer); } catch (e) {}
+      try { if (url) URL.revokeObjectURL(url); } catch (e) {}
+      cb(dataUrl, dur);
+    }
+    try { url = URL.createObjectURL(file); v = document.createElement('video'); }
+    catch (e) { cb('', 0); return; }
+    v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+    function grab() {
+      if (done) return;
+      try {
+        var w = v.videoWidth, h = v.videoHeight, maxDim = 640, dur = v.duration || 0;
+        if (!w || !h) { finish('', dur); return; }
+        if (w >= h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else if (h > w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        finish(c.toDataURL('image/jpeg', 0.7), dur);
+      } catch (e) { finish('', 0); }
+    }
+    v.onloadeddata = function () {
+      try { v.currentTime = Math.min(0.15, (v.duration || 1) / 2); } catch (e) { grab(); }
+    };
+    v.onseeked = grab;
+    v.onerror = function () { finish('', 0); };
+    timer = setTimeout(function () { finish('', 0); }, 8000);
+    v.src = url;
+  }
+  function storeVideo(file, cb) {
+    if (!idbOk) { cb(null, '動画を保存する領域がこの環境では使えません。'); return; }
+    if (file.size > MAX_VIDEO_BYTES) {
+      cb(null, '動画が大きすぎます(' + fmtBytes(file.size) + ')。短く撮り直すか、解像度を下げてください。');
+      return;
+    }
+    videoPoster(file, function (posterDataUrl, dur) {
+      var vref = uid();
+      idbPut(vref, file, VIDEO_STORE).then(function () {
+        try { videoUrlCache[vref] = URL.createObjectURL(file); } catch (e) {}
+        var out = { photo: '', photoRef: '', thumb: posterDataUrl || '',
+                    videoRef: vref, videoDur: dur, videoSize: file.size };
+        if (!posterDataUrl) { cb(out); return; }
+        dataUrlToBlob(posterDataUrl, function (b) {
+          if (!b) { cb(out); return; }
+          var pref = uid();
+          idbPut(pref, b).then(function () { cacheUrl(pref, b); out.photoRef = pref; cb(out); })
+            .catch(function () { cb(out); });
+        });
+      }).catch(function () {
+        cb(null, '動画を保存できませんでした。端末の空き容量を確認してください。');
+      });
+    });
+  }
+  function dataUrlToBlob(dataUrl, cb) {
+    try {
+      var parts = String(dataUrl).split(',');
+      var m = parts[0].match(/:(.*?);/);
+      var mime = m ? m[1] : 'image/jpeg';
+      var bin = atob(parts[1]);
+      var u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      cb(new Blob([u8], { type: mime }));
+    } catch (e) { cb(null); }
+  }
+  function dropMedia(photoRef, videoRef) {
+    if (!idbOk) return;
+    if (photoRef) idbDelete(photoRef).catch(function () {});
+    if (videoRef) idbDelete(videoRef, VIDEO_STORE).catch(function () {});
+  }
+
+  function handlePhotoFile(file) {
+    if (!file) return;
+    syncShotDraft();
+    compressImage(file, function (canvas, thumb) {
+      resolvePhoto(canvas, thumb, function (res, err) {
+        if (err) { ui.banner = { type: 'err', text: err }; }
+        ui.shotDraft.photo = ''; ui.shotDraft.photoRef = res.photoRef; ui.shotDraft.thumb = res.thumb;
+        ui.shotDraft.videoRef = ''; ui.shotDraft.videoDur = 0; ui.shotDraft.videoSize = 0;
+        mount();
+      });
+    });
+  }
+  function handleVideoFile(file) {
+    if (!file) return;
+    syncShotDraft();
+    ui.banner = { type: 'info', text: '動画を取り込んでいます…' };
+    mount();
+    storeVideo(file, function (res, err) {
+      if (!res) { ui.banner = { type: 'err', text: err }; mount(); return; }
+      ui.shotDraft.photo = res.photo; ui.shotDraft.photoRef = res.photoRef;
+      ui.shotDraft.videoRef = res.videoRef; ui.shotDraft.videoDur = res.videoDur;
+      ui.shotDraft.videoSize = res.videoSize;
+      ui.banner = null;
+      mount();
+    });
+  }
+  function showToast(text) {
+    ui.toast = text;
+    mount();
+    setTimeout(function () { ui.toast = null; mount(); }, 1800);
+  }
+  function appendShotWithMedia(media, label, warn) {
+    var last = data.shots.length ? data.shots[data.shots.length - 1] : null;
+    var record = {
+      id: uid(), scene: '', cut: '', camera: last ? last.camera : '',
+      lensId: last ? last.lensId : '', focalLength: last ? last.focalLength : '',
+      tstop: last ? last.tstop : '', nd: last ? last.nd : '', fps: last ? last.fps : '23.98',
+      shutter: last ? last.shutter : '', notes: '',
+      photo: '', photoRef: media.photoRef || '', thumb: media.thumb || '',
+      videoRef: media.videoRef || '', videoDur: media.videoDur || 0, videoSize: media.videoSize || 0
+    };
+    var prev = data.shots;
+    data.shots = data.shots.concat([record]);
+    trimThumbs();
+    if (persist()) {
+      ui.banner = warn ? { type: 'err', text: warn } : null;
+      refreshEstimate();
+      showToast('NO.' + pad3(data.shots.length) + ' ' + label);
+    } else {
+      data.shots = prev;
+      ui.banner = { type: 'err', text: '記録を保存できませんでした。古い記録を削除してください。' };
+      mount();
+    }
+  }
+  function quickCapture(file) {
+    if (!file) return;
+    if (file.type && file.type.indexOf('video') === 0) {
+      ui.banner = { type: 'info', text: '動画を取り込んでいます…' };
+      mount();
+      storeVideo(file, function (res, err) {
+        if (!res) { ui.banner = { type: 'err', text: err }; mount(); return; }
+        appendShotWithMedia(res, 'に動画を記録しました');
+      });
+      return;
+    }
+    compressImage(file, function (canvas, thumb) {
+      resolvePhoto(canvas, thumb, function (res, err) { appendShotWithMedia(res, 'を記録しました', err); });
+    });
+  }
+
+  /* ================= PDF export =================
+   * Each report page is drawn on a canvas and embedded as a single JPEG, which keeps
+   * Japanese text correct without shipping a CID font, and keeps the writer tiny. */
+  function pdfEscapeBytes(str) {
+    var out = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xFF;
+    return out;
+  }
+  function buildPdf(pages) {
+    var chunks = [], offset = 0, offsets = [];
+    function push(u8) { chunks.push(u8); offset += u8.length; }
+    function pushStr(s) { push(pdfEscapeBytes(s)); }
+    var PW = 595.28, PH = 841.89, n = pages.length;
+    pushStr('%PDF-1.4\n');
+    offsets[1] = offset;
+    pushStr('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+    var kids = [];
+    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+    offsets[2] = offset;
+    pushStr('2 0 obj\n<</Type/Pages/Kids[' + kids.join(' ') + ']/Count ' + n + '>>\nendobj\n');
+    for (i = 0; i < n; i++) {
+      var pn = 3 + i * 3, cn = pn + 1, imn = pn + 2;
+      offsets[pn] = offset;
+      pushStr(pn + ' 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + PW.toFixed(2) + ' ' + PH.toFixed(2) +
+        ']/Resources<</XObject<</Im0 ' + imn + ' 0 R>>>>/Contents ' + cn + ' 0 R>>\nendobj\n');
+      var content = 'q ' + PW.toFixed(2) + ' 0 0 ' + PH.toFixed(2) + ' 0 0 cm /Im0 Do Q';
+      offsets[cn] = offset;
+      pushStr(cn + ' 0 obj\n<</Length ' + content.length + '>>\nstream\n' + content + '\nendstream\nendobj\n');
+      offsets[imn] = offset;
+      pushStr(imn + ' 0 obj\n<</Type/XObject/Subtype/Image/Width ' + pages[i].w + '/Height ' + pages[i].h +
+        '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + pages[i].bytes.length + '>>\nstream\n');
+      push(pages[i].bytes);
+      pushStr('\nendstream\nendobj\n');
+    }
+    var xrefOff = offset, total = 3 + n * 3;
+    var x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+    for (var k = 1; k < total; k++) x += ('0000000000' + offsets[k]).slice(-10) + ' 00000 n \n';
+    x += 'trailer\n<</Size ' + total + '/Root 1 0 R>>\nstartxref\n' + xrefOff + '\n%%EOF\n';
+    pushStr(x);
+    var len = 0;
+    chunks.forEach(function (c) { len += c.length; });
+    var out = new Uint8Array(len), p = 0;
+    chunks.forEach(function (c) { out.set(c, p); p += c.length; });
+    return out;
+  }
+  // Full-size first so the report prints the real frame; the thumbnail is the
+  // fallback for shots whose blob is gone.
+  function loadShotImage(s, cb) {
+    function fallback() {
+      var alt = s.thumb || s.photo || '';
+      if (alt) imgFromSrc(alt, cb); else cb(null);
+    }
+    if (s.photoRef && urlCache[s.photoRef]) { imgFromSrc(urlCache[s.photoRef], cb); return; }
+    if (s.photoRef && idbOk) {
+      idbGetOne(s.photoRef, PHOTO_STORE).then(function (rec) {
+        if (!rec || !rec.blob) { fallback(); return; }
+        var u = cacheUrl(s.photoRef, rec.blob);
+        if (!u) { fallback(); return; }
+        imgFromSrc(u, cb);
+      }).catch(fallback);
+      return;
+    }
+    fallback();
+  }
+  function imgFromSrc(src, cb) {
+    var img = new Image();
+    img.onload = function () { cb(img); };
+    img.onerror = function () { cb(null); };
+    img.src = src;
+  }
+  function drawReportPage(shots, idxMap, pageNo, pageTotal, perPage, fit) {
+    var W = 1240, H = 1754, M = 64;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
+    g.textBaseline = 'alphabetic';
+
+    g.fillStyle = '#151A20';
+    g.font = '700 30px "IBM Plex Sans Condensed","IBM Plex Sans JP",sans-serif';
+    g.fillText('TAIL SLATE — CAMERA REPORT', M, M + 24);
+    g.fillStyle = '#5A6472';
+    g.font = '500 18px "IBM Plex Mono",monospace';
+    var stamp = new Date().toISOString().slice(0, 10);
+    var right = stamp + '   PAGE ' + pageNo + '/' + pageTotal;
+    g.fillText(right, W - M - g.measureText(right).width, M + 24);
+    g.strokeStyle = '#A6AEB9'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(M, M + 44); g.lineTo(W - M, M + 44); g.stroke();
+
+    var cols = 2, gapX = 30, gapY = 24, textH = 152;
+    var rows = Math.max(1, Math.ceil(perPage / cols));
+    var topY = M + 76, bottomY = H - M;
+    var cw = (W - M * 2 - gapX) / cols;
+    var ch = (bottomY - topY - gapY * (rows - 1)) / rows;
+    var imgH = Math.max(120, ch - textH);
+    shots.forEach(function (item, i) {
+      var col = i % cols, rowI = Math.floor(i / cols);
+      var x = M + col * (cw + gapX), y = topY + rowI * (ch + gapY);
+      g.fillStyle = '#DDE1E6'; g.fillRect(x, y, cw, imgH);
+      if (item.img) {
+        var iw = item.img.width, ih = item.img.height;
+        // 'contain' keeps the whole frame visible (letterboxed); 'cover' fills and crops.
+        var sc = fit === 'cover' ? Math.max(cw / iw, imgH / ih) : Math.min(cw / iw, imgH / ih);
+        var dw = iw * sc, dh = ih * sc;
+        g.save();
+        g.beginPath(); g.rect(x, y, cw, imgH); g.clip();
+        g.drawImage(item.img, x + (cw - dw) / 2, y + (imgH - dh) / 2, dw, dh);
+        g.restore();
+      } else {
+        g.fillStyle = '#8992A0';
+        g.font = '500 16px "IBM Plex Mono",monospace';
+        g.fillText('NO IMAGE', x + cw / 2 - 40, y + imgH / 2);
+      }
+      var s = item.shot, ty = y + imgH + 30;
+      g.fillStyle = '#8992A0';
+      g.font = '600 14px "IBM Plex Mono",monospace';
+      g.fillText('NO.' + pad3(idxMap[s.id] || 0), x, ty - 16);
+      g.fillStyle = '#151A20';
+      g.font = '700 27px "IBM Plex Mono",monospace';
+      g.fillText('SC ' + (s.scene || '—') + (s.cut ? '  /  CT ' + s.cut : ''), x, ty + 8);
+      var lens = lensById(s.lensId);
+      g.fillStyle = '#5A6472';
+      g.font = '500 17px "IBM Plex Sans JP",sans-serif';
+      g.fillText(clip(g, s.camera || '—', cw), x, ty + 36);
+      g.fillText(clip(g, lens ? lens.name : '', cw), x, ty + 60);
+      var bits = [];
+      if (s.focalLength) bits.push(s.focalLength + 'mm');
+      if (s.tstop) bits.push('T' + s.tstop);
+      if (s.nd) bits.push('ND' + s.nd);
+      if (s.fps) bits.push(s.fps + 'fps');
+      if (s.shutter) bits.push(s.shutter);
+      if (s.videoRef) bits.push('VIDEO ' + fmtDur(s.videoDur));
+      g.fillStyle = '#0F6F7D';
+      g.font = '600 18px "IBM Plex Mono",monospace';
+      g.fillText(clip(g, bits.join('   '), cw), x, ty + 88);
+      if (s.notes) {
+        g.fillStyle = '#5A6472';
+        g.font = '400 16px "IBM Plex Sans JP",sans-serif';
+        g.fillText(clip(g, s.notes, cw), x, ty + 114);
+      }
+    });
+    return c;
+  }
+  function clip(g, text, maxW) {
+    text = String(text || '');
+    if (g.measureText(text).width <= maxW) return text;
+    while (text.length && g.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+    return text + '…';
+  }
+  function canvasJpegBytes(canvas, quality, cb) {
+    var dataUrl;
+    try { dataUrl = canvas.toDataURL('image/jpeg', quality); } catch (e) { cb(null); return; }
+    try {
+      var bin = atob(dataUrl.split(',')[1]);
+      var u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      cb(u8);
+    } catch (e) { cb(null); }
+  }
+  function defaultExportName() {
+    return 'camera-report-' + new Date().toISOString().slice(0, 10);
+  }
+  function sanitizeName(name) {
+    name = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '').trim();
+    if (!name) name = defaultExportName();
+    if (name.length > 120) name = name.slice(0, 120);
+    if (!/\.pdf$/i.test(name)) name += '.pdf';
+    return name;
+  }
+  // Inside a claude.ai artifact the page cannot start a download itself, so the
+  // host's save prompt is used. Served from anywhere else (a normal web host, or a
+  // copy of this file), the ordinary browser download works.
+  function inFrame() {
+    try { return window.top !== window.self; } catch (e) { return true; }
+  }
+  function saveFile(filename, bytes, cb) {
+    if (downloadsApi) {
+      downloadsApi.save({ filename: filename, data: bytes }).then(function () { cb(null); }, cb);
+      return;
+    }
+    // Embedded with no host save channel: a page-initiated download is blocked here
+    // and would fail silently, so say what actually works instead.
+    if (inFrame()) { cb({ code: 'needs_standalone' }); return; }
+    try {
+      var blob = new Blob([bytes], { type: 'application/pdf' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      if (document.body && document.body.appendChild) {
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {}
+        }, 0);
+      } else if (a.click) { a.click(); }
+      cb(null);
+    } catch (e) { cb({ code: 'unavailable' }); }
+  }
+  function exportPdf() {
+    var shots = selectedShots();
+    if (!shots.length) return;
+    var opts = ui.exportOpts || { name: defaultExportName(), perPage: 8, fit: 'contain' };
+    var perPage = opts.perPage || 8;
+    var fit = opts.fit || 'contain';
+    var outName = sanitizeName(opts.name);
+    if (ui.exporting) return;
+    ui.exporting = true;
+    var idxMap = shotIndexMap();
+    var items = [], i = 0;
+    ui.banner = { type: 'info', text: '写真を読み込んでいます…', pct: 0 };
+    mount();
+    function loadNext() {
+      if (i >= shots.length) { compose(); return; }
+      var s = shots[i];
+      loadShotImage(s, function (img) {
+        items.push({ shot: s, img: img });
+        i++;
+        ui.banner = { type: 'info', text: '写真を読み込んでいます…', pct: Math.round(i / shots.length * 100) };
+        mount();
+        loadNext();
+      });
+    }
+    function compose() {
+      var pageCount = Math.ceil(items.length / perPage);
+      var pages = [], p = 0;
+      var quality = items.length > 40 ? 0.7 : 0.82;
+      ui.banner = { type: 'info', text: 'PDFを作成しています…', pct: 0 };
+      mount();
+      function nextPage() {
+        if (p >= pageCount) { finish(pages); return; }
+        var slice = items.slice(p * perPage, (p + 1) * perPage);
+        var canvas = drawReportPage(slice, idxMap, p + 1, pageCount, perPage, fit);
+        canvasJpegBytes(canvas, quality, function (bytes) {
+          if (bytes) pages.push({ bytes: bytes, w: canvas.width, h: canvas.height });
+          p++;
+          ui.banner = { type: 'info', text: 'PDFを作成しています…', pct: Math.round(p / pageCount * 100) };
+          mount();
+          nextPage();
+        });
+      }
+      nextPage();
+    }
+    function finish(pages) {
+      ui.exporting = false;
+      if (!pages.length) { ui.banner = { type: 'err', text: 'PDFを作成できませんでした。' }; mount(); return; }
+      var bytes = buildPdf(pages);
+      if (bytes.length > PDF_MAX_BYTES) {
+        ui.banner = { type: 'err', text: 'PDFが上限(16MB)を超えました。' +
+          Math.max(1, Math.floor(shots.length * PDF_MAX_BYTES / bytes.length)) +
+          ' 件以下に分けるか、1ページあたりの枚数を増やしてください。' };
+        mount(); return;
+      }
+      ui.banner = { type: 'info', text: '保存の確認を待っています…' };
+      mount();
+      saveFile(outName, bytes, function (err) {
+        if (!err) {
+          ui.banner = null;
+          showToast(pages.length + 'ページのPDFを書き出しました');
+          return;
+        }
+        var code = err && err.code;
+        var msg = code === 'needs_standalone'
+            ? 'この画面ではPDFを保存できません。配布用のファイル版(Tail Slate)から書き出してください。'
+          : code === 'declined' ? '保存をキャンセルしました。'
+          : code === 'extension_not_enabled' ? 'この環境ではPDFの保存が有効になっていません。'
+          : code === 'too_large' ? 'PDFが大きすぎます。選択を減らしてください。'
+          : code === 'rate_limited' ? '少し時間をおいてからもう一度お試しください。'
+          : 'PDFを保存できませんでした。';
+        ui.banner = { type: 'err', text: msg };
+        mount();
+      });
+    }
+    loadNext();
+  }
+
+  /* ---------- form readers ---------- */
+  function readShotForm() {
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    return {
+      scene: g('f-scene'), cut: g('f-cut'), camera: g('f-camera'),
+      lensId: g('f-lens'), focalLength: g('f-focal'), tstop: g('f-tstop'), nd: g('f-nd'),
+      fps: g('f-fps'), shutter: g('f-shutter'), notes: g('f-notes')
+    };
+  }
+  function readLensForm() {
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    var type = ui.lensDraft.type;
+    return {
+      name: g('l-name'), type: type,
+      focalMin: g('l-focalmin'), focalMax: type === 'Zoom' ? g('l-focalmax') : g('l-focalmin'),
+      maxAperture: g('l-aperture'), mount: g('l-mount')
+    };
+  }
+  // Every re-render rebuilds the sheet from the draft, so pull live field values in
+  // before any chip / select / media change triggers mount().
+  function syncShotDraft() {
+    if (ui.modal === 'shot' && ui.shotDraft && document.getElementById('f-scene')) {
+      Object.assign(ui.shotDraft, readShotForm());
+    }
+  }
+  function syncExportOpts() {
+    if (ui.modal === 'export' && ui.exportOpts && document.getElementById('x-name')) {
+      ui.exportOpts.name = document.getElementById('x-name').value;
+    }
+  }
+  function syncLensDraft() {
+    if (ui.modal === 'lens-form' && ui.lensDraft && document.getElementById('l-name')) {
+      Object.assign(ui.lensDraft, readLensForm());
+    }
+  }
+
+  /* ---------- actions ---------- */
+  function saveShot() {
+    Object.assign(ui.shotDraft, readShotForm());
+    if (!ui.shotDraft.scene && !ui.shotDraft.cut) {
+      ui.banner = { type: 'err', text: 'シーンかカットのどちらかを入力してください。' };
+      mount(); return;
+    }
+    var d = ui.shotDraft;
+    var record = {
+      id: d.id, scene: d.scene, cut: d.cut, camera: d.camera, lensId: d.lensId,
+      focalLength: d.focalLength, tstop: d.tstop, nd: d.nd, fps: d.fps, shutter: d.shutter,
+      notes: d.notes, photo: '', photoRef: d.photoRef, thumb: d.thumb || '',
+      videoRef: d.videoRef || '', videoDur: d.videoDur || 0, videoSize: d.videoSize || 0
+    };
+    var idx = data.shots.findIndex(function (s) { return s.id === record.id; });
+    var prevShots = data.shots;
+    var old = idx >= 0 ? prevShots[idx] : null;
+    if (idx >= 0) data.shots = data.shots.map(function (s, i) { return i === idx ? record : s; });
+    else data.shots = data.shots.concat([record]);
+    trimThumbs();
+    if (persist()) {
+      if (old) {
+        dropMedia(old.photoRef && old.photoRef !== record.photoRef ? old.photoRef : '',
+                  old.videoRef && old.videoRef !== record.videoRef ? old.videoRef : '');
+      }
+      ui.modal = null; ui.editingShotId = null; ui.banner = null;
+      refreshEstimate();
+    } else {
+      data.shots = prevShots;
+      ui.banner = { type: 'err', text: '保存できませんでした。記録の数が上限に近づいています。' };
+    }
+    mount();
+  }
+  function deleteShot(el) {
+    if (!confirmInline(el, 'delete-shot')) return;
+    var id = ui.editingShotId;
+    var target = data.shots.filter(function (s) { return s.id === id; })[0];
+    var prevShots = data.shots;
+    data.shots = data.shots.filter(function (s) { return s.id !== id; });
+    if (!persist()) { data.shots = prevShots; ui.banner = { type: 'err', text: '削除できませんでした。' }; }
+    else {
+      ui.modal = null; ui.editingShotId = null;
+      delete ui.selected[id];
+      if (target) dropMedia(target.photoRef, target.videoRef);
+      refreshEstimate();
+    }
+    mount();
+  }
+  function saveLens() {
+    Object.assign(ui.lensDraft, readLensForm());
+    if (!ui.lensDraft.name) { ui.banner = { type: 'err', text: 'レンズ名を入力してください。' }; mount(); return; }
+    var record = Object.assign({}, ui.lensDraft);
+    var idx = data.lenses.findIndex(function (l) { return l.id === record.id; });
+    var prevLenses = data.lenses;
+    if (idx >= 0) data.lenses = data.lenses.map(function (l, i) { return i === idx ? record : l; });
+    else data.lenses = data.lenses.concat([record]);
+    if (persist()) { ui.modal = 'lens-list'; ui.editingLensId = null; ui.banner = null; }
+    else { data.lenses = prevLenses; ui.banner = { type: 'err', text: '保存できませんでした。' }; }
+    mount();
+  }
+  function deleteLens(id, el) {
+    if (!confirmInline(el, 'delete-lens-' + id)) return;
+    var prevLenses = data.lenses;
+    data.lenses = data.lenses.filter(function (l) { return l.id !== id; });
+    if (!persist()) { data.lenses = prevLenses; ui.banner = { type: 'err', text: '削除できませんでした。' }; }
+    mount();
+  }
+  function confirmInline(el, key) {
+    if (confirmState === key) { confirmState = null; return true; }
+    confirmState = key;
+    var original = el.textContent;
+    el.textContent = 'もう一度で確定';
+    setTimeout(function () {
+      if (confirmState === key) { confirmState = null; if (el && el.isConnected) el.textContent = original; }
+    }, 2500);
+    return false;
+  }
+  function openShot(id) {
+    var shot = data.shots.filter(function (s) { return s.id === id; })[0];
+    if (!shot) return;
+    ui.editingShotId = id;
+    ui.shotDraft = Object.assign({}, shot);
+    ui.modal = 'shot'; ui.banner = null;
+    mount();
+    ensureVideoLoaded(ui.shotDraft);
+  }
+
+  /* ---------- events ---------- */
+  function onClick(e) {
+    var chip = e.target.closest('.chip');
+    if (chip) {
+      var group = chip.closest('[data-chipgroup]').getAttribute('data-chipgroup');
+      var val = chip.getAttribute('data-chipval');
+      if (group === 'fps' || group === 'tstop' || group === 'nd') syncShotDraft();
+      if (group === 'lenstype') syncLensDraft();
+      if (group === 'perpage' || group === 'fit') syncExportOpts();
+      if (group === 'perpage') { ui.exportOpts.perPage = parseInt(val, 10) || 8; mount(); }
+      if (group === 'fit') { ui.exportOpts.fit = val === '枠いっぱい' ? 'cover' : 'contain'; mount(); }
+      if (group === 'fps') { ui.shotDraft.fps = val; mount(); }
+      if (group === 'tstop') { ui.shotDraft.tstop = val; mount(); }
+      if (group === 'nd') { ui.shotDraft.nd = val === 'Clear' ? '' : val; mount(); }
+      if (group === 'lenstype') { ui.lensDraft.type = val; mount(); }
+      return;
+    }
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (action === 'set-view') { ui.view = el.getAttribute('data-view'); mount(); return; }
+    if (action === 'show-more') { ui.limit += RENDER_LIMIT; mount(); return; }
+    if (action === 'toggle-select') {
+      ui.selectMode = !ui.selectMode;
+      if (!ui.selectMode) ui.selected = {};
+      mount(); return;
+    }
+    if (action === 'select-scene') {
+      var scene = el.getAttribute('data-scene');
+      var group2 = data.shots.filter(function (s) { return (s.scene || '—') === scene; });
+      var allOn = group2.every(function (s) { return ui.selected[s.id]; });
+      group2.forEach(function (s) { if (allOn) delete ui.selected[s.id]; else ui.selected[s.id] = true; });
+      mount(); return;
+    }
+    if (action === 'tap-shot') {
+      var sid = el.getAttribute('data-id');
+      if (ui.selectMode) {
+        if (ui.selected[sid]) delete ui.selected[sid]; else ui.selected[sid] = true;
+        mount();
+      } else openShot(sid);
+      return;
+    }
+    if (action === 'open-export') {
+      if (!selectedCount()) return;
+      ui.exportOpts = ui.exportOpts || { name: defaultExportName(), perPage: 8, fit: 'contain' };
+      ui.modal = 'export'; ui.banner = null; mount(); return;
+    }
+    if (action === 'run-export') {
+      syncExportOpts();
+      ui.modal = null;
+      mount();
+      exportPdf();
+      return;
+    }
+    if (action === 'new-shot') { ui.editingShotId = null; ui.shotDraft = newShotDraft(); ui.modal = 'shot'; ui.banner = null; mount(); return; }
+    if (action === 'close-modal' || action === 'close-modal-bg') {
+      if (action === 'close-modal-bg' && e.target !== el) return;
+      ui.modal = null; ui.editingShotId = null; ui.editingLensId = null; ui.banner = null; mount(); return;
+    }
+    if (action === 'remove-photo') {
+      syncShotDraft();
+      ui.shotDraft.photo = ''; ui.shotDraft.photoRef = ''; ui.shotDraft.thumb = '';
+      ui.shotDraft.videoRef = ''; ui.shotDraft.videoDur = 0; ui.shotDraft.videoSize = 0;
+      mount(); return;
+    }
+    if (action === 'save-shot') { saveShot(); return; }
+    if (action === 'delete-shot') { deleteShot(el); return; }
+    if (action === 'open-storage') {
+      ui.modal = 'storage'; presence = null; mount(); checkPresence(); return;
+    }
+    if (action === 'open-lenses') { ui.modal = 'lens-list'; mount(); return; }
+    if (action === 'new-lens') { ui.editingLensId = null; ui.lensDraft = newLensDraft(); ui.modal = 'lens-form'; mount(); return; }
+    if (action === 'edit-lens') {
+      var lens = lensById(el.getAttribute('data-id'));
+      if (!lens) return;
+      ui.editingLensId = lens.id; ui.lensDraft = Object.assign({}, lens); ui.modal = 'lens-form'; mount(); return;
+    }
+    if (action === 'back-to-lenslist') { ui.modal = 'lens-list'; ui.editingLensId = null; mount(); return; }
+    if (action === 'save-lens') { saveLens(); return; }
+    if (action === 'delete-lens') { deleteLens(el.getAttribute('data-id'), el); return; }
+  }
+  function onInput(e) {
+    if (e.target.id === 'searchInput') { ui.search = e.target.value; ui.limit = RENDER_LIMIT; mount(true); }
+  }
+  function onChange(e) {
+    if (e.target.id === 'f-photo') { handlePhotoFile(e.target.files[0]); return; }
+    if (e.target.id === 'f-video') { handleVideoFile(e.target.files[0]); return; }
+    if (e.target.id === 'quickPhoto' || e.target.id === 'libPhoto') { quickCapture(e.target.files[0]); return; }
+    if (e.target.id === 'f-lens') {
+      var lens = lensById(e.target.value);
+      if (lens) {
+        syncShotDraft();
+        ui.shotDraft.lensId = lens.id;
+        if (lens.type !== 'Zoom') ui.shotDraft.focalLength = lens.focalMin;
+        if (!ui.shotDraft.tstop && lens.maxAperture) ui.shotDraft.tstop = lens.maxAperture;
+        mount();
+      }
+    }
+  }
+  function attach() {
+    var app = document.getElementById('app');
+    app.addEventListener('click', onClick);
+    app.addEventListener('input', onInput);
+    app.addEventListener('change', onChange);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ui.modal) { ui.modal = null; mount(); }
+    });
+  }
+
+  /* ---------- durability probe ----------
+   * Writes a marker to both stores each visit and reports which ones were still
+   * there on the next one. This is what settles, on the actual device, whether a
+   * store is being wiped between sessions — rather than guessing. */
+  function runProbe() {
+    var prev = null;
+    try { prev = JSON.parse(window.localStorage.getItem(PROBE_KEY) || 'null'); } catch (e) {}
+    probe = { ranBefore: !!prev, lastVisit: prev && prev.t, ls: !!prev, idb: null };
+    try { window.localStorage.setItem(PROBE_KEY, JSON.stringify({ t: Date.now() })); } catch (e) {}
+    if (!idbOk) { probe.idb = false; return; }
+    idbGetOne('__probe__', PHOTO_STORE).then(function (rec) {
+      probe.idb = !!(rec && rec.blob);
+      idbPut('__probe__', new Blob(['probe']), PHOTO_STORE).catch(function () {});
+      mount();
+    }).catch(function () { probe.idb = false; mount(); });
+  }
+  // Samples the most recent photo refs to see how many blobs are actually still there.
+  function checkPresence() {
+    if (!idbOk) { presence = { checked: 0, missing: 0 }; mount(); return; }
+    var refs = [];
+    for (var i = data.shots.length - 1; i >= 0 && refs.length < 40; i--) {
+      if (data.shots[i].photoRef) refs.push(data.shots[i].photoRef);
+    }
+    if (!refs.length) { presence = { checked: 0, missing: 0 }; mount(); return; }
+    var done = 0, missing = 0;
+    refs.forEach(function (ref) {
+      idbGetOne(ref, PHOTO_STORE).then(function (rec) {
+        if (!rec || !rec.blob) missing++;
+      }).catch(function () { missing++; }).then(function () {
+        done++;
+        if (done === refs.length) { presence = { checked: refs.length, missing: missing }; mount(); }
+      });
+    });
+  }
+  function thumbCoverage() {
+    var withPhoto = 0, withThumb = 0;
+    data.shots.forEach(function (s) {
+      if (hasAnyPhoto(s)) { withPhoto++; if (s.thumb) withThumb++; }
+    });
+    return { total: withPhoto, thumbs: withThumb };
+  }
+
+  /* ---------- storage estimate / persistence ---------- */
+  function refreshEstimate() {
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then(function (e) { estimate = e; mount(); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function requestPersistence() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persisted().then(function (already) {
+          if (already) { persisted = true; mount(); return null; }
+          return navigator.storage.persist().then(function (ok) { persisted = !!ok; mount(); });
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  // Photos written by earlier versions sit inline in localStorage; move them into
+  // IndexedDB so the log itself stays small and the library can grow.
+  function migrateInlinePhotos(done) {
+    var pending = data.shots.filter(function (s) { return s.photo && !s.photoRef; });
+    if (!pending.length) { done(0); return; }
+    var i = 0, moved = 0;
+    function next() {
+      if (i >= pending.length) { done(moved); return; }
+      var s = pending[i++];
+      dataUrlToBlob(s.photo, function (blob) {
+        if (!blob) { next(); return; }
+        var ref = uid();
+        idbPut(ref, blob).then(function () {
+          cacheUrl(ref, blob);
+          s.photoRef = ref;
+          imgFromSrc(s.photo, function (img) {
+            if (img) makeThumb(img, function (t) { if (t) s.thumb = t; s.photo = ''; trimThumbs(); persist(); moved++; next(); });
+            else { s.photo = ''; persist(); moved++; next(); }
+          });
+        }).catch(function () { next(); });
+      });
+    }
+    next();
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    attach();
+    storageOk = storageWorks();
+    try {
+      var loaded = loadData();
+      if (loaded) data = loaded;
+      else { data = { lenses: [], shots: [] }; seedDefaultLenses(); if (storageOk) persist(); }
+    } catch (e) { data = { lenses: [], shots: [] }; seedDefaultLenses(); }
+    mount();
+
+    requestPersistence();
+    refreshEstimate();
+
+    withTimeout(openDB(), 8000).then(function (db) {
+      photoDb = db;
+      idbOk = true;
+      mount();
+      runProbe();
+      migrateInlinePhotos(function (moved) { if (moved) { refreshEstimate(); mount(); } });
+    }).catch(function () {
+      idbOk = false;
+      runProbe();
+      mount();
+    });
+
+    try {
+      window.claude.use('downloads').then(function (api) {
+        downloadsApi = api;
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function showFatal(e) {
+    try {
+      var app = document.getElementById('app');
+      if (!app) return;
+      app.innerHTML =
+        '<div class="empty"><span class="ecode">STARTUP FAILED</span>' +
+        'アプリを開始できませんでした。<br>ページを再読み込みしてください。' +
+        '<div class="hint" style="margin-top:12px;">' + esc(String(e && e.message || e)) + '</div></div>';
+    } catch (e2) {}
+  }
+  try {
+    init();
+  } catch (e) {
+    showFatal(e);
+  }
+  // Last resort: if anything above left the placeholder in place, replace it so the
+  // page never sits on "LOADING…" with no explanation.
+  setTimeout(function () {
+    try {
+      var app = document.getElementById('app');
+      if (app && app.innerHTML.indexOf('LOADING') !== -1) {
+        storageOk = storageWorks();
+        mount();
+      }
+    } catch (e) { showFatal(e); }
+  }, 2500);
+})();
+</script>
+<script>
+(function () {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    var ok = location.protocol === 'https:' ||
+             location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!ok) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
